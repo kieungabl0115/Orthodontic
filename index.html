@@ -1951,6 +1951,16 @@ function benhAnSections(p) {
     </div>
   </div>`;
 
+  /* imgNoteRow dùng cho VI, VII */
+  const imgNoteRow = (imgGroup, addLabel, noteKey, notePlaceholder) => `
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start;padding:12px 14px">
+    <div>${baBigImgBlock(p, imgGroup, addLabel)}</div>
+    <div>
+      <div style="font-size:12px;font-weight:700;color:var(--fg2);text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px">Nhận xét</div>
+      <textarea data-k="benh_an.${noteKey}" placeholder="${notePlaceholder}" rows="8" style="width:100%;border:1px solid var(--line2);border-radius:6px;padding:8px 10px;background:var(--surface);font-size:13px;line-height:1.5;resize:vertical;font-family:inherit">${esc(ba[noteKey]||'')}</textarea>
+    </div>
+  </div>`;
+
   const IV = sec('IV.', 'Khám ngoài mặt', exGrid);
   const V = sec('V.', 'Khám trong miệng', inGrid);
 
@@ -1968,7 +1978,7 @@ function benhAnSections(p) {
   const VII = sec('VII.', 'Phân tích phim X-quang', imgNoteRow('film', '+ Thêm phim X-quang', 'cephConclusion', 'Panorama: số răng, mầm răng, răng ngầm, tiêu chân răng…\nCephalometric: tương quan xương, vị trí răng, mô mềm…\nCVM: giai đoạn tăng trưởng…'));
 
   /* Auto-generate summary from chip selections */
-  function autoSummary(ba) {
+  const autoSummary = (ba) => {
     const v = k => ba[k] || '';
     const soft = [
       v('exFaceType') ? 'Kiểu mặt ' + v('exFaceType').replace(/\s*\(.*?\)/,'') : '',
@@ -2000,7 +2010,8 @@ function benhAnSections(p) {
     ].filter(Boolean).join('\n');
     return { soft, dent, diag };
   }
-  const { soft: autoSoft, dent: autoDent, diag: autoDiag } = autoSummary(ba);
+  let autoSoft = '', autoDent = '', autoDiag = '';
+  try { ({ soft: autoSoft, dent: autoDent, diag: autoDiag } = autoSummary(ba)); } catch(e) {}
 
   const VIII = sec('VIII.', 'Tóm tắt vấn đề', `<table class="ba-tbl">
     ${row('Mô mềm', area('probSoft', 'Môi nhô, cằm lùi, đường cười, nụ cười…', 3))}

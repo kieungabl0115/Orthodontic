@@ -1946,6 +1946,8 @@ function benhAnSections(p) {
         <div class="exam-chip-row">${row('Vệ sinh RM', chips('inHygiene', ['Tốt','Trung bình','Kém']))}</div>
         <div class="exam-chip-row">${row('Tương quan R6 phải', chips('inMolarR', ['Loại I','Loại II','Loại III','1/2 múi II','1/2 múi III']))}</div>
         <div class="exam-chip-row">${row('Tương quan R6 trái', chips('inMolarL', ['Loại I','Loại II','Loại III','1/2 múi II','1/2 múi III']))}</div>
+        <div class="exam-chip-row">${row('Tương quan R3 phải', chips('inCanineR', ['Loại I','Loại II','Loại III','Chưa mọc/không đánh giá']))}</div>
+        <div class="exam-chip-row">${row('Tương quan R3 trái', chips('inCanineL', ['Loại I','Loại II','Loại III','Chưa mọc/không đánh giá']))}</div>
         <div class="exam-chip-row">${row('Ghi chú trong miệng', area('intraOther','Răng cần điều trị, dị tật, bất thường…',2))}</div>
       </div>
     </div>
@@ -1977,15 +1979,19 @@ function benhAnSections(p) {
 
   const VII = sec('VII.', 'Phân tích phim X-quang', imgNoteRow('film', '+ Thêm phim X-quang', 'cephConclusion', 'Panorama: số răng, mầm răng, răng ngầm, tiêu chân răng…\nCephalometric: tương quan xương, vị trí răng, mô mềm…\nCVM: giai đoạn tăng trưởng…'));
 
-  const VIII = sec('VIII.', 'Tóm tắt vấn đề', `<table class="ba-tbl">
-    ${row('Mô mềm', area('probSoft', 'Môi nhô, cằm lùi, đường cười, nụ cười…', 3))}
-    ${row('Xương', area('probSkel', 'Xương loại II/III, hàm trên nhô, hàm dưới lùi, góc mở/đóng…', 3))}
-    ${row('Răng & khớp cắn', area('probDent', 'Chen chúc, cắn hở, cắn chìa, cắn ngược, lệch đường giữa, thiếu chỗ…', 3))}
+  /* ── Helper: build auto summary text from ba fields (used both here and in JS sync) ── */
+  const autoTA = (id, placeholder) => `<textarea id="${id}" rows="3" placeholder="${esc(placeholder)}" style="width:100%;border:1px solid var(--line2);border-radius:4px;padding:6px 8px;resize:vertical;background:var(--surface);font-size:13px;line-height:1.6;font-family:inherit"></textarea>`;
+
+  const VIII = sec('VIII.', 'Tóm tắt vấn đề', `<table class="ba-tbl" id="summary-tbl">
+    ${row('Mô mềm', autoTA('sum-soft','Từ động từ khám ngoài mặt…'))}
+    ${row('Xương', `<textarea data-k="benh_an.probSkel" rows="2" placeholder="Xương loại II/III, hàm trên nhô, hàm dưới lùi, góc mở/đóng…" style="width:100%;border:1px solid var(--line2);border-radius:4px;padding:6px 8px;resize:vertical;background:var(--surface);font-size:13px;line-height:1.6;font-family:inherit">${esc(ba.probSkel||'')}</textarea>`)}
+    ${row('Răng & khớp cắn', autoTA('sum-dent','Tự động từ khám trong miệng…'))}
+    ${row('X-quang', autoTA('sum-xray','Tự động từ ghi chú phim X-quang…'))}
+    ${row('Ghi chú thêm', `<textarea data-k="benh_an.probNote" rows="2" placeholder="Vấn đề khác…" style="width:100%;border:1px solid var(--line2);border-radius:4px;padding:6px 8px;resize:vertical;background:var(--surface);font-size:13px;line-height:1.6;font-family:inherit">${esc(ba.probNote||'')}</textarea>`)}
   </table>`);
 
   const IX = sec('IX.', 'Chẩn đoán', `<table class="ba-tbl">
-    ${row('Chẩn đoán', area('diagnosis', '1. Mô mềm: Kiểu mặt …, mặt nghiêng …, môi …, cằm …, cân xứng …\n2. Xương: Tương quan xương hạng …, vị trí HT/HD so với nền sọ …, hướng phát triển …\n3. Răng: Giai đoạn bộ răng …, Angle …, cắn trùm … mm, cắn chìa … mm, chen chúc/thưa …\n4. Chức năng: Thở …, nuốt …, vị trí lưỡi …, trượt hàm dưới …, TMJ …\n5. Vấn đề phối hợp: Sâu răng, nha chu, dính lưỡi, răng ngầm …', 10))}
-    <tr><td colspan="2" style="padding:4px 10px 8px"><button type="button" class="btn btn-sm" style="font-size:11px;padding:3px 10px" data-act="fill-diagnosis">⚡ Điền từ lựa chọn lâm sàng</button><span style="font-size:11px;color:var(--fg3);margin-left:8px">(chỉ điền khi ô trống)</span></td></tr>
+    ${row('Chẩn đoán', `<textarea id="auto-diagnosis" data-k="benh_an.diagnosis" rows="8" placeholder="Tự động tổng hợp từ khám lâm sàng — có thể chỉnh sửa thêm…" style="width:100%;border:1px solid var(--line2);border-radius:4px;padding:6px 8px;resize:vertical;background:var(--surface);font-size:13px;line-height:1.6;font-family:inherit">${esc(ba.diagnosis||'')}</textarea>`)}
   </table>`);
 
   const X = sec('X.', 'Mục tiêu & kế hoạch điều trị', `<table class="ba-tbl">
@@ -3539,7 +3545,7 @@ function switchTab(k) {
     if (p) {
       const el = document.getElementById('panel-' + k);
       if (el) {
-        if (k === 'chinh_nha') el.innerHTML = chinhNhaHTML(p);
+        if (k === 'chinh_nha') { el.innerHTML = chinhNhaHTML(p); syncExamSummary(); }
         else if (k === 'tx_record') el.innerHTML = specialtyRecordsHTML(p);
       }
     }
@@ -3644,6 +3650,72 @@ async function deleteVisit(id) {
   refreshImages();
 }
 
+/* ───────────── syncExamSummary ───────────── */
+function syncExamSummary() {
+  const chipVal = k => {
+    const h = document.querySelector(`[data-k="benh_an.${k}"]`);
+    return h ? h.value.trim() : '';
+  };
+  const cv = chipVal;
+
+  // ── Soft tissue / face summary ──
+  const softParts = [
+    cv('exFaceType') ? 'Kiểu mặt: ' + cv('exFaceType') : '',
+    cv('exProfile') ? 'Nghiêng mặt: ' + cv('exProfile') : '',
+    cv('exSymmetry') && cv('exSymmetry') !== 'Cân xứng' ? 'Mất cân xứng mặt' : (cv('exSymmetry') === 'Cân xứng' ? 'Mặt cân xứng' : ''),
+    cv('exLipSeal') ? 'Môi khi nghỉ: ' + cv('exLipSeal') : '',
+    cv('exLipPos') ? 'Vị trí môi: ' + cv('exLipPos') : '',
+    cv('exSmile') ? 'Nụ cười: ' + cv('exSmile') : '',
+    cv('exGummy') && cv('exGummy') !== 'Không' ? 'Lộ lợi: ' + cv('exGummy') : '',
+    cv('exNasolabial') ? 'Góc mũi–môi: ' + cv('exNasolabial') : '',
+    cv('exChin') ? 'Cằm: ' + cv('exChin') : '',
+    cv('exTMJ') && cv('exTMJ') !== 'Bình thường' ? 'TMJ: ' + cv('exTMJ') : '',
+  ].filter(Boolean);
+
+  // ── Dental / intraoral summary ──
+  const dentParts = [
+    cv('inAngle') ? 'Khớp cắn ' + cv('inAngle') : '',
+    cv('inOJ') ? 'Cắn chìa: ' + cv('inOJ') + ' mm' : '',
+    cv('inOB') ? 'Cắn phủ: ' + cv('inOB') + ' mm' : '',
+    cv('inCrossbite') && cv('inCrossbite') !== 'Không' ? 'Cắn chéo: ' + cv('inCrossbite').replace(/\|/g, ', ') : '',
+    cv('inCrowding') && cv('inCrowding') !== 'Không' ? cv('inCrowding').replace(/\|/g, ', ') : '',
+    cv('inMidline') && cv('inMidline') !== 'Thẳng' ? 'Đường giữa: ' + cv('inMidline') : '',
+    cv('inPerio') && cv('inPerio') !== 'Lành mạnh' ? 'Nha chu: ' + cv('inPerio') : '',
+    cv('inHygiene') ? 'Vệ sinh RM: ' + cv('inHygiene') : '',
+    cv('inMolarR') ? 'R6 phải: ' + cv('inMolarR') : '',
+    cv('inMolarL') ? 'R6 trái: ' + cv('inMolarL') : '',
+    cv('inCanineR') && cv('inCanineR') !== 'Chưa mọc/không đánh giá' ? 'R3 phải: ' + cv('inCanineR') : '',
+    cv('inCanineL') && cv('inCanineL') !== 'Chưa mọc/không đánh giá' ? 'R3 trái: ' + cv('inCanineL') : '',
+  ].filter(Boolean);
+
+  // ── X-ray summary from cephConclusion textarea ──
+  const xrayEl = document.querySelector('[data-k="benh_an.cephConclusion"]');
+  const xrayText = xrayEl ? xrayEl.value.trim() : '';
+
+  // ── Write to summary fields ──
+  const sumSoft = document.getElementById('sum-soft');
+  if (sumSoft && !sumSoft._userEdited) sumSoft.value = softParts.join('; ');
+
+  const sumDent = document.getElementById('sum-dent');
+  if (sumDent && !sumDent._userEdited) sumDent.value = dentParts.join('; ');
+
+  const sumXray = document.getElementById('sum-xray');
+  if (sumXray && !sumXray._userEdited) sumXray.value = xrayText;
+
+  // ── Build diagnosis text and write to auto-diagnosis ──
+  const diagParts = [
+    softParts.length ? 'Mô mềm: ' + softParts.join('; ') : '',
+    dentParts.length ? 'Khớp cắn & răng: ' + dentParts.join('; ') : '',
+    xrayText ? 'X-quang: ' + xrayText : '',
+  ].filter(Boolean);
+
+  const diag = document.getElementById('auto-diagnosis');
+  if (diag && !diag._userEdited) {
+    diag.value = diagParts.join('\n');
+    diag.dispatchEvent(new Event('input'));
+  }
+}
+
 /* ───────────── Events ───────────── */
 document.addEventListener('click', async e => {
   const t = e.target;
@@ -3669,6 +3741,7 @@ document.addEventListener('click', async e => {
         if (!already) { chipBtn.classList.add('chip-on'); hidden.value = val; } else { hidden.value = ''; }
       }
       hidden.dispatchEvent(new Event('input'));
+      syncExamSummary();
       return;
     }
   }
@@ -3857,6 +3930,14 @@ function onEdit(e) {
   if (k.startsWith('model.') || /^clinical\.(crowd|space|bolton|spee|crossbite)/.test(k)) { const box = $('#model-eval'); if (box) box.innerHTML = modelEvalHTML(collectForm(clone(Store.get(S.pid)))); }
 }
 document.addEventListener('input', e => {
+  /* Đánh dấu user đã tự sửa các ô tóm tắt tự động — để không bị ghi đè */
+  if (e.target.id === 'sum-soft' || e.target.id === 'sum-dent' || e.target.id === 'sum-xray' || e.target.id === 'auto-diagnosis') {
+    e.target._userEdited = true;
+  }
+  /* Nếu sửa ghi chú X-quang thì cập nhật tóm tắt */
+  if (e.target.dataset && e.target.dataset.k === 'benh_an.cephConclusion') {
+    syncExamSummary();
+  }
   if (e.target.id === 'vw-b' || e.target.id === 'vw-c') {
     VW[e.target.id === 'vw-b' ? 'b' : 'c'] = +e.target.value;
     const i = $('#vw-img'); if (i) i.style.filter = `brightness(${VW.b}%) contrast(${VW.c}%)`;

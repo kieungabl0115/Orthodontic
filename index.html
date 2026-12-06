@@ -920,12 +920,13 @@ const TSTATE = {
 };
 
 /* Images: simplified — one kind per group, no sub-type picker */
-const IMG_GROUPS = [['film', 'Phim X-quang'], ['ex', 'Ảnh ngoài mặt'], ['in', 'Ảnh trong miệng'], ['model', 'Mẫu hàm'], ['other', 'Khác'], ['dept', 'Chuyên khoa khác']];
+const IMG_GROUPS = [['film', 'Phim X-quang'], ['ex', 'Ảnh ngoài mặt'], ['in', 'Ảnh trong miệng'], ['model', 'Mẫu hàm'], ['tx', 'Ảnh điều trị'], ['other', 'Khác'], ['dept', 'Chuyên khoa khác']];
 const IMG_KINDS = [
   ['film', 'Phim X-quang', 'film'],
   ['ex',   'Ảnh ngoài mặt', 'ex'],
   ['in',   'Ảnh trong miệng', 'in'],
   ['model','Ảnh mẫu hàm', 'model'],
+  ['tx',   'Ảnh điều trị', 'tx'],
   ['other','Ảnh khác', 'other'],
   ['dept_img', 'Ảnh chuyên khoa khác', 'dept']
 ];
@@ -1272,8 +1273,8 @@ function samplePatients() {
 <script>
 "use strict";
 /* ───────────── UI state ───────────── */
-const S = { view: 'home', pid: null, tab: 'info', brush: 'bracket', dirty: false, filter: 'all', images: [], imagesFor: null, imgView: 'initial', modelSet: 'initial', sel: null };
-const TABS = [['info', 'Hành chính & tiền sử'], ['exam', 'Khám lâm sàng'], ['xray', 'Phim & phân tích'], ['model', 'Mẫu hàm'], ['plan', 'Chẩn đoán & kế hoạch'], ['visits', 'Tái khám'], ['images', 'Ảnh & phim'], ['other_dept', 'Chuyên khoa khác'], ['benh_an', 'Bệnh án tổng hợp']];
+const S = { view: 'home', pid: null, tab: 'info', brush: 'bracket', dirty: false, filter: 'all', images: [], imagesFor: null, imgView: 'initial', modelSet: 'initial', sel: null, srOpen: null };
+const TABS = [['info', 'Hành chính & tiền sử'], ['exam', 'Khám lâm sàng'], ['xray', 'Phim & phân tích'], ['model', 'Mẫu hàm'], ['plan', 'Chẩn đoán & kế hoạch'], ['visits', 'Tái khám'], ['images', 'Ảnh & phim'], ['tx_record', 'Bệnh án điều trị'], ['other_dept', 'Chuyên khoa khác'], ['benh_an', 'Bệnh án tổng hợp']];
 const NAV = [['home', 'Tổng quan'], ['patients', 'Bệnh nhân'], ['appts', 'Lịch tái khám'], ['data', 'Xuất dữ liệu']];
 const ICON = {
   home: '<path d="M3 9.5L10 4l7 5.5V16a1 1 0 0 1-1 1h-4v-5H8v5H4a1 1 0 0 1-1-1V9.5z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>',
@@ -1578,6 +1579,10 @@ function setLabel(p, set) {
   if (String(set).startsWith('v:')) {
     const v = (p.visits || []).find(x => x.id === set.slice(2));
     return v ? 'Tái khám ' + fmtD(v.date) : 'Lần tái khám đã xóa';
+  }
+  if (String(set).startsWith('sr_')) {
+    const sr = (p.specialty_records || []).find(x => x.id === set.slice(3));
+    return sr ? srTypeLabel(sr.type) + ' (' + fmtD((sr.createdAt||'').slice(0,10)) + ')' : 'Bệnh án đã xóa';
   }
   return (REC_SETS.find(s => s[0] === set) || [null, 'Khác'])[1];
 }
@@ -1935,6 +1940,110 @@ function benhAnHTML(p) {
 }
 
 /* ───────────── Record view ───────────── */
+/* ── Specialty records (multi-specialty case notes) ── */
+const SR_TYPES = [
+  ['chinh_nha',  'Chỉnh nha'],
+  ['noi_nha',    'Nội nha (điều trị tuỷ)'],
+  ['phuc_hinh',  'Phục hình'],
+  ['nha_chu',    'Nha chu'],
+  ['tieu_phau',  'Tiểu phẫu (nhổ răng, ghép xương…)'],
+  ['implant',    'Implant'],
+  ['rang_tre_em','Răng trẻ em'],
+  ['khac',       'Chuyên khoa khác'],
+];
+const srTypeLabel = t => (SR_TYPES.find(([k]) => k === t) || ['', t])[1];
+
+function srImgsForSet(p, setKey) {
+  return (S.imagesFor === p.id ? S.images : [])
+    .filter(m => (KIND[m.kind]||{}).g === 'tx' && m.set === setKey)
+    .sort((a, b) => (b.date||'').localeCompare(a.date||''));
+}
+
+function srImgSection(p, sr) {
+  const setKey = 'sr_' + sr.id;
+  const imgs = srImgsForSet(p, setKey);
+  const dateMap = {};
+  imgs.forEach(m => { (dateMap[m.date||''] = dateMap[m.date||''] || []).push(m); });
+  const dateGroups = Object.entries(dateMap).sort((a,b) => b[0].localeCompare(a[0]));
+  return `<div style="margin-top:14px">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+      <span style="font-size:12px;font-weight:700;color:var(--fg2);text-transform:uppercase;letter-spacing:.04em">Ảnh điều trị</span>
+      <button class="btn btn-quiet btn-sm" type="button" data-img-add data-set="${setKey}" data-group="tx">+ Thêm ảnh</button>
+    </div>
+    ${dateGroups.length ? dateGroups.map(([d, ms]) => `
+      <div style="margin-bottom:12px">
+        <div style="font-size:12px;color:var(--fg2);margin-bottom:4px">${fmtD(d)}</div>
+        <div class="igrid">${ms.map(m => tile(m, p)).join('')}</div>
+      </div>`).join('') : '<p class="note" style="margin:4px 0 8px">Chưa có ảnh. Nhấn "+ Thêm ảnh" và chọn ngày chụp.</p>'}
+  </div>`;
+}
+
+function srField(label, idx, field, placeholder, rows) {
+  return `<div style="margin-bottom:12px">
+    <div style="font-size:11px;font-weight:700;color:var(--fg2);text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px">${label}</div>
+    <textarea data-sr-idx="${idx}" data-sr-field="${field}" placeholder="${placeholder}" rows="${rows||3}"
+      style="width:100%;border:1px solid var(--line2);border-radius:6px;padding:8px 10px;background:var(--surface);font-size:13px;line-height:1.5;resize:vertical;font-family:inherit"></textarea>
+  </div>`;
+}
+
+function specialtyRecordCard(p, sr, idx) {
+  const open = S.srOpen === sr.id;
+  const label = srTypeLabel(sr.type);
+  const created = sr.createdAt ? fmtD(sr.createdAt.slice(0,10)) : '';
+  const preview = sr.diagnosis || sr.subjective || '';
+  return `<div class="sec ba-sec" style="margin-bottom:10px">
+    <div style="display:flex;align-items:center;gap:10px;padding:10px 14px;cursor:pointer" data-act="sr-toggle" data-sr-id="${sr.id}">
+      <span style="flex:1">
+        <span style="font-weight:700;font-size:14px">${esc(label)}</span>
+        ${created ? `<span style="font-size:12px;color:var(--fg2);margin-left:8px">${created}</span>` : ''}
+        ${!open && preview ? `<div style="font-size:12px;color:var(--fg2);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:400px">${esc(preview.slice(0,120))}</div>` : ''}
+      </span>
+      <button class="btn btn-danger btn-sm" type="button" data-act="sr-del" data-sr-id="${sr.id}" style="flex-shrink:0">Xoá</button>
+      <span style="font-size:16px;color:var(--fg2)">${open ? '▲' : '▼'}</span>
+    </div>
+    ${open ? `<div class="body" style="padding:12px 14px;border-top:1px solid var(--line2)">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+        <div>
+          ${srField('Triệu chứng cơ năng', idx, 'subjective', 'Bệnh nhân mô tả: đau, ê buốt, lung lay, vỡ răng, khó nhai, thẩm mỹ…')}
+          ${srField('Triệu chứng thực thể', idx, 'objective', 'Khám: vị trí răng, mức độ, áp xe, nướu, lung lay độ mấy…')}
+        </div>
+        <div>
+          ${srField('Chẩn đoán', idx, 'diagnosis', 'Ví dụ: Sâu răng 46 độ III, viêm tuỷ không hồi phục…', 4)}
+          ${srField('Kế hoạch / ghi chú', idx, 'plan', 'Kế hoạch điều trị, vật liệu, lịch hẹn, lưu ý…', 4)}
+        </div>
+      </div>
+      ${srImgSection(p, sr)}
+    </div>` : ''}
+  </div>`;
+}
+
+function specialtyRecordsHTML(p) {
+  const records = p.specialty_records || [];
+  /* Populate textarea values after render */
+  setTimeout(() => {
+    records.forEach((sr, idx) => {
+      if (S.srOpen !== sr.id) return;
+      ['subjective','objective','diagnosis','plan'].forEach(f => {
+        const el = document.querySelector(`[data-sr-idx="${idx}"][data-sr-field="${f}"]`);
+        if (el) el.value = sr[f] || '';
+      });
+    });
+  }, 0);
+
+  return `<div style="padding:4px 0">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px">
+      <h3 style="margin:0;font-size:16px;font-weight:700">Bệnh án điều trị</h3>
+      <div style="display:flex;gap:8px;align-items:center">
+        <select id="sr-type-pick" style="border:1px solid var(--line2);border-radius:6px;padding:5px 8px;font-size:13px;background:var(--surface)">
+          ${SR_TYPES.map(([k,l]) => `<option value="${k}">${esc(l)}</option>`).join('')}
+        </select>
+        <button class="btn btn-primary btn-sm" type="button" data-act="sr-new">+ Thêm bệnh án</button>
+      </div>
+    </div>
+    ${records.length === 0 ? `<p class="note" style="margin:24px 0;text-align:center">Chưa có bệnh án nào. Chọn chuyên khoa và nhấn "+ Thêm bệnh án".</p>` :
+      records.map((sr, idx) => specialtyRecordCard(p, sr, idx)).join('')}
+  </div>`;
+}
 function otherDeptHTML(p) {
   const ba = p.benh_an || {};
   return `<section class="sec ba-sec">
@@ -1960,6 +2069,7 @@ function viewRec(p) {
     plan: S_.VIII + S_.IX + S_.X + odoSection(p),
     visits: `<section class="sec"><h3>Lịch sử tái khám <button class="btn btn-primary btn-sm" type="button" data-act="visit-new">Ghi lần tái khám</button></h3><div class="tl" id="visits">${visitsHTML(p)}</div></section>`,
     images: `<div class="stack" id="imgs">${imagesHTML(p)}</div>`,
+    tx_record: specialtyRecordsHTML(p),
     other_dept: otherDeptHTML(p),
     benh_an: `<div class="ba-wrap">${S_.I}${S_.II}${S_.III}${S_.IV}${S_.V}${S_.VI}${S_.VII}${S_.VIII}${S_.IX}${S_.X}</div>`
   };
@@ -1990,6 +2100,8 @@ function refreshImages() {
   if (xrayPanel && !xrayPanel.hidden) { xrayPanel.innerHTML = VII; }
   const modelPanel = document.getElementById('panel-model');
   if (modelPanel && !modelPanel.hidden) { modelPanel.innerHTML = VI; }
+  const txPanel = document.getElementById('panel-tx_record');
+  if (txPanel && !txPanel.hidden) { txPanel.innerHTML = specialtyRecordsHTML(p); }
   const deptPanel = document.getElementById('panel-other_dept');
   if (deptPanel && !deptPanel.hidden) { deptPanel.innerHTML = otherDeptHTML(p); }
 }
@@ -2020,7 +2132,10 @@ function defaultDate(p, set) {
 }
 function setOptions(p, sel) {
   const vs = (p.visits || []).slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  const srs = (p.specialty_records || []);
+  const srOpts = srs.length ? `<optgroup label="Bệnh án điều trị">${srs.map(sr => `<option value="sr_${sr.id}"${'sr_'+sr.id === sel ? ' selected' : ''}>${esc(srTypeLabel(sr.type))} (${fmtD((sr.createdAt||'').slice(0,10))})</option>`).join('')}</optgroup>` : '';
   return `<optgroup label="Bộ hồ sơ">${REC_SETS.map(([k, l]) => `<option value="${k}"${k === sel ? ' selected' : ''}>${l}</option>`).join('')}</optgroup>`
+    + srOpts
     + (vs.length ? `<optgroup label="Lần tái khám">${vs.map(v => `<option value="v:${v.id}"${'v:' + v.id === sel ? ' selected' : ''}>Tái khám ${fmtD(v.date)}${v.title ? ', ' + esc(v.title.slice(0, 48)) : ''}</option>`).join('')}</optgroup>` : '');
 }
 function kindsPicker() {
@@ -2038,7 +2153,7 @@ function openUpload(set, group) {
   if (!set) set = 'initial';
   // kind = group key (đã đơn giản hóa: 1 kind/group)
   const kindKey = group === 'dept' ? 'dept_img' : (KIND[group] ? group : 'other');
-  const groupLabel = { film: 'Phim X-quang', ex: 'Ảnh ngoài mặt', in: 'Ảnh trong miệng', model: 'Ảnh mẫu hàm', other: 'Ảnh khác', dept: 'Ảnh chuyên khoa khác' };
+  const groupLabel = { film: 'Phim X-quang', ex: 'Ảnh ngoài mặt', in: 'Ảnh trong miệng', model: 'Ảnh mẫu hàm', tx: 'Ảnh điều trị', other: 'Ảnh khác', dept: 'Ảnh chuyên khoa khác' };
   const groupTitle = groupLabel[group] || 'Thêm ảnh';
   Object.assign(UP, { set, kind: kindKey, files: [], busy: false });
   const groupHint = groupLabel[group] ? `<p class="note" style="margin:0">Chọn một hoặc nhiều ảnh cùng lúc — tất cả sẽ lưu vào nhóm <b>${groupLabel[group]}</b>.</p>` : '';
@@ -3352,7 +3467,7 @@ function go(view) { guard(() => { stopWatchingImages(); S.view = view; S.pid = n
 function openRec(id, tab) {
   if (S.view === 'rec' && S.pid === id) { if (tab) switchTab(tab); return; }
   guard(() => {
-    S.view = 'rec'; S.pid = id; S.tab = tab || 'info'; S.images = []; S.imagesFor = null; S.imgView = 'initial';
+    S.view = 'rec'; S.pid = id; S.tab = tab || 'info'; S.images = []; S.imagesFor = null; S.imgView = 'initial'; S.srOpen = null;
     render(); $('#pane').scrollTop = 0; loadImages(id);
   });
 }
@@ -3361,12 +3476,13 @@ function switchTab(k) {
   $$('[role="tab"]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === k)));
   $$('[role="tabpanel"]').forEach(p => { p.hidden = p.id !== 'panel-' + k; });
   /* Re-render panels có baBigImgBlock khi switch tab, để ảnh hiển thị đúng */
-  if (k === 'benh_an' || k === 'exam' || k === 'xray' || k === 'model' || k === 'other_dept') {
+  if (k === 'benh_an' || k === 'exam' || k === 'xray' || k === 'model' || k === 'tx_record' || k === 'other_dept') {
     const p = Store.get(S.pid);
     if (p) {
       const el = document.getElementById('panel-' + k);
       if (el) {
         if (k === 'benh_an') { el.innerHTML = benhAnHTML(p); }
+        else if (k === 'tx_record')  { el.innerHTML = specialtyRecordsHTML(p); }
         else if (k === 'other_dept') { el.innerHTML = otherDeptHTML(p); }
         else {
           const { IV, V, VI, VII } = benhAnSections(p);
@@ -3389,6 +3505,14 @@ function showSavebar() {
 function hideSavebar() { const s = $('#savebar'); if (s) s.remove(); }
 function collectForm(p) {
   $$('#view [data-k]').forEach(el => setPath(p, el.dataset.k, el.tagName === 'TEXTAREA' ? el.value : el.value.trim()));
+  /* specialty_records: save open card fields */
+  $$('#view [data-sr-idx]').forEach(el => {
+    const idx = parseInt(el.dataset.srIdx, 10);
+    const field = el.dataset.srField;
+    if (!isNaN(idx) && field && p.specialty_records && p.specialty_records[idx]) {
+      p.specialty_records[idx][field] = el.value;
+    }
+  });
   return p;
 }
 async function saveForm() {
@@ -3473,9 +3597,11 @@ async function deleteVisit(id) {
 document.addEventListener('click', async e => {
   const t = e.target;
   if (t.matches && t.matches('[data-scrim]')) { if (!UP.busy) closeDlg(); return; }
-  const el = t.closest('button, [data-open], img[data-act]');
+  const el = t.closest('button, [data-open], img[data-act], [data-act="sr-toggle"]');
   if (!el) return;
   const d = el.dataset;
+  /* sr-toggle: ignore clicks on child buttons (e.g. sr-del) */
+  if (d.act === 'sr-toggle' && t !== el && t.closest('button')) return;
   if (d.close !== undefined) { if (!UP.busy) closeDlg(); return; }
   if (d.confirm !== undefined) { const r = confirmResolve; confirmResolve = null; $('#layer').innerHTML = ''; if (r) r(d.confirm === '1'); return; }
   if (d.nav) return go(d.nav);
@@ -3547,6 +3673,50 @@ document.addEventListener('click', async e => {
       const p = Store.get(S.pid); if (!p) return;
       if (S.dirty) toast('Hồ sơ có thay đổi chưa lưu; slide dùng bản đã lưu.', true);
       return exportSlides([p], el);
+    }
+    case 'sr-new': {
+      const p = Store.get(S.pid); if (!p) return;
+      const typeEl = $('#sr-type-pick');
+      const type = typeEl ? typeEl.value : 'khac';
+      const sr = { id: uid('sr'), type, createdAt: today() + 'T00:00:00', subjective: '', objective: '', diagnosis: '', plan: '' };
+      const recs = clone(p.specialty_records || []);
+      recs.unshift(sr);
+      S.srOpen = sr.id;
+      try { await Store.save({ ...clone(p), specialty_records: recs }); }
+      catch (e) { toast('Không lưu được. Thử lại.', true); return; }
+      const panel = document.getElementById('panel-tx_record');
+      if (panel && !panel.hidden) panel.innerHTML = specialtyRecordsHTML(Store.get(S.pid));
+      return;
+    }
+    case 'sr-del': {
+      const p = Store.get(S.pid); if (!p) return;
+      const id = el.dataset.srId;
+      if (!(await askConfirm('Xoá bệnh án này?', 'Bệnh án sẽ bị xoá vĩnh viễn (ảnh điều trị vẫn còn trong "Ảnh & phim").', 'Xoá bệnh án'))) return;
+      const recs = (p.specialty_records || []).filter(s => s.id !== id);
+      if (S.srOpen === id) S.srOpen = null;
+      try { await Store.save({ ...clone(p), specialty_records: recs }); }
+      catch (e) { toast('Không xoá được. Thử lại.', true); return; }
+      const panel = document.getElementById('panel-tx_record');
+      if (panel && !panel.hidden) panel.innerHTML = specialtyRecordsHTML(Store.get(S.pid));
+      return;
+    }
+    case 'sr-toggle': {
+      const p = Store.get(S.pid); if (!p) return;
+      /* Save current open card before toggling */
+      const openIdx = (p.specialty_records||[]).findIndex(s => s.id === S.srOpen);
+      if (openIdx >= 0) {
+        $$('#view [data-sr-idx]').forEach(ta => {
+          const i = parseInt(ta.dataset.srIdx,10), f = ta.dataset.srField;
+          if (i === openIdx && f) p.specialty_records[i][f] = ta.value;
+        });
+        try { await Store.save(clone(p)); } catch(e) {}
+      }
+      const id = el.dataset.srId;
+      S.srOpen = S.srOpen === id ? null : id;
+      if (!S.dirty) { /* re-render panel */ }
+      const panel = document.getElementById('panel-tx_record');
+      if (panel && !panel.hidden) panel.innerHTML = specialtyRecordsHTML(Store.get(S.pid));
+      return;
     }
     case 'signout': return guard(() => { if (window.appSignOut) window.appSignOut(); });
     case 'csv': return exportCSV();

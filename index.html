@@ -920,7 +920,7 @@ const TSTATE = {
 };
 
 /* Images: every type a clinician may attach, grouped as on the upload picker */
-const IMG_GROUPS = [['film', 'Phim X-quang'], ['ex', 'Ảnh ngoài mặt'], ['in', 'Ảnh trong miệng'], ['model', 'Mẫu hàm (scan)'], ['other', 'Khác']];
+const IMG_GROUPS = [['film', 'Phim X-quang'], ['ex', 'Ảnh ngoài mặt'], ['in', 'Ảnh trong miệng'], ['model', 'Mẫu hàm (scan)'], ['other', 'Khác'], ['dept', 'Chuyên khoa khác']];
 const IMG_KINDS = [
   ['pano', 'Phim toàn cảnh (panorama)', 'film'], ['ceph', 'Phim sọ nghiêng', 'film'], ['ceph_pa', 'Phim sọ thẳng', 'film'],
   ['cbct', 'CBCT', 'film'], ['periapical', 'Phim cận chóp', 'film'], ['bitewing', 'Phim cánh cắn', 'film'],
@@ -932,7 +932,8 @@ const IMG_KINDS = [
   ['model_front', 'Mẫu hàm: phía trước', 'model'], ['model_right', 'Mẫu hàm: bên phải', 'model'], ['model_left', 'Mẫu hàm: bên trái', 'model'],
   ['model_upper', 'Mẫu hàm: mặt nhai trên', 'model'], ['model_lower', 'Mẫu hàm: mặt nhai dưới', 'model'], ['model_back', 'Mẫu hàm: nhìn từ phía sau', 'model'],
   ['scan', 'Ảnh scan 3D khác', 'other'], ['setup', 'Thiết kế điều trị (setup)', 'other'], ['appliance', 'Khí cụ', 'other'],
-  ['doc', 'Giấy tờ, cam kết', 'other'], ['other', 'Ảnh khác', 'other']
+  ['doc', 'Giấy tờ, cam kết', 'other'], ['other', 'Ảnh khác', 'other'],
+  ['dept_img', 'Ảnh chuyên khoa khác', 'dept']
 ];
 const KIND = Object.fromEntries(IMG_KINDS.map(([k, l, g]) => [k, { l, g }]));
 const kindLabel = k => (KIND[k] || KIND.other).l;
@@ -1279,7 +1280,7 @@ function samplePatients() {
 "use strict";
 /* ───────────── UI state ───────────── */
 const S = { view: 'home', pid: null, tab: 'info', brush: 'bracket', dirty: false, filter: 'all', images: [], imagesFor: null, imgView: 'initial', modelSet: 'initial', sel: null };
-const TABS = [['info', 'Hành chính & tiền sử'], ['exam', 'Khám lâm sàng'], ['xray', 'Phim & phân tích'], ['model', 'Mẫu hàm'], ['plan', 'Chẩn đoán & kế hoạch'], ['visits', 'Tái khám'], ['images', 'Ảnh & phim'], ['benh_an', 'Bệnh án tổng hợp']];
+const TABS = [['info', 'Hành chính & tiền sử'], ['exam', 'Khám lâm sàng'], ['xray', 'Phim & phân tích'], ['model', 'Mẫu hàm'], ['plan', 'Chẩn đoán & kế hoạch'], ['visits', 'Tái khám'], ['images', 'Ảnh & phim'], ['other_dept', 'Chuyên khoa khác'], ['benh_an', 'Bệnh án tổng hợp']];
 const NAV = [['home', 'Tổng quan'], ['patients', 'Bệnh nhân'], ['appts', 'Lịch tái khám'], ['data', 'Xuất dữ liệu']];
 const ICON = {
   home: '<path d="M3 9.5L10 4l7 5.5V16a1 1 0 0 1-1 1h-4v-5H8v5H4a1 1 0 0 1-1-1V9.5z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>',
@@ -1952,6 +1953,21 @@ function benhAnHTML(p) {
 }
 
 /* ───────────── Record view ───────────── */
+function otherDeptHTML(p) {
+  const ba = p.benh_an || {};
+  return `<section class="sec ba-sec">
+    <h3 class="ba-h3"><span class="ba-num">Chuyên khoa khác</span>Hồ sơ ảnh chuyên khoa</h3>
+    <div class="body">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start;padding:12px 14px">
+        <div>${baBigImgBlock(p, 'dept', '+ Thêm ảnh chuyên khoa khác')}</div>
+        <div>
+          <div style="font-size:12px;font-weight:700;color:var(--fg2);text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px">Mô tả / ghi chú</div>
+          <textarea data-k="benh_an.deptNote" placeholder="Chuyên khoa (mắt, tai mũi họng, da liễu, nhi…), tên bệnh viện / phòng khám, bác sĩ, ngày khám, chẩn đoán, kết luận, thuốc đang dùng, tình trạng hiện tại…" rows="14" style="width:100%;border:1px solid var(--line2);border-radius:6px;padding:8px 10px;background:var(--surface);font-size:13px;line-height:1.5;resize:vertical;font-family:inherit">${esc(ba.deptNote||'')}</textarea>
+        </div>
+      </div>
+    </div>
+  </section>`;
+}
 function viewRec(p) {
   const S_ = benhAnSections(p);
   const body = {
@@ -1962,6 +1978,7 @@ function viewRec(p) {
     plan: S_.VIII + S_.IX + S_.X + odoSection(p),
     visits: `<section class="sec"><h3>Lịch sử tái khám <button class="btn btn-primary btn-sm" type="button" data-act="visit-new">Ghi lần tái khám</button></h3><div class="tl" id="visits">${visitsHTML(p)}</div></section>`,
     images: `<div class="stack" id="imgs">${imagesHTML(p)}</div>`,
+    other_dept: otherDeptHTML(p),
     benh_an: `<div class="ba-wrap">${S_.I}${S_.II}${S_.III}${S_.IV}${S_.V}${S_.VI}${S_.VII}${S_.VIII}${S_.IX}${S_.X}</div>`
   };
   return `<div class="rec-head" id="rec-head">${recHead(p)}</div>
@@ -1991,6 +2008,8 @@ function refreshImages() {
   if (xrayPanel && !xrayPanel.hidden) { xrayPanel.innerHTML = VII; }
   const modelPanel = document.getElementById('panel-model');
   if (modelPanel && !modelPanel.hidden) { modelPanel.innerHTML = VI; }
+  const deptPanel = document.getElementById('panel-other_dept');
+  if (deptPanel && !deptPanel.hidden) { deptPanel.innerHTML = otherDeptHTML(p); }
 }
 let unwatchImgs = null;
 function stopWatchingImages() { if (unwatchImgs) { try { unwatchImgs(); } catch (e) {} unwatchImgs = null; } }
@@ -2039,12 +2058,12 @@ function openUpload(set, group) {
     const lv = lastVisit(p);
     set = ['pano', 'ceph'].some(k => !init.some(m => m.kind === k)) ? 'initial' : lv ? 'v:' + lv.id : 'mid';
   }
-  const defaultKind = group === 'film' ? 'pano' : group === 'model' ? 'model_front' : group === 'ex' ? 'ex_front' : group === 'in' ? 'in_front' : null;
-  const groupTitle = group === 'film' ? 'Tải phim lên' : group === 'model' ? 'Tải ảnh mẫu hàm' : group === 'ex' ? 'Thêm ảnh ngoài mặt' : group === 'in' ? 'Thêm ảnh trong miệng' : 'Thêm ảnh / phim';
-  const isSimpleGroup = group === 'ex' || group === 'in';
+  const defaultKind = group === 'film' ? 'pano' : group === 'model' ? 'model_front' : group === 'ex' ? 'ex_front' : group === 'in' ? 'in_front' : group === 'dept' ? 'dept_img' : null;
+  const groupTitle = group === 'film' ? 'Tải phim lên' : group === 'model' ? 'Tải ảnh mẫu hàm' : group === 'ex' ? 'Thêm ảnh ngoài mặt' : group === 'in' ? 'Thêm ảnh trong miệng' : group === 'dept' ? 'Thêm ảnh chuyên khoa khác' : 'Thêm ảnh / phim';
+  const isSimpleGroup = group === 'ex' || group === 'in' || group === 'dept';
   Object.assign(UP, { set, kind: defaultKind, files: [], busy: false });
   const kindsSection = isSimpleGroup
-    ? `<p class="note" style="margin:0">Chọn nhiều ảnh cùng lúc, tất cả sẽ được lưu vào nhóm <b>${group === 'ex' ? 'ảnh ngoài mặt' : 'ảnh trong miệng'}</b> của lần khám này.</p>`
+    ? `<p class="note" style="margin:0">Chọn nhiều ảnh cùng lúc, tất cả sẽ được lưu vào nhóm <b>${group === 'ex' ? 'ảnh ngoài mặt' : group === 'in' ? 'ảnh trong miệng' : 'ảnh chuyên khoa khác'}</b> của lần khám này.</p>`
     : `<div class="fld"><label>Loại ảnh <em>(chọn một loại, các ảnh tải lên cùng lúc sẽ cùng loại)</em></label><div id="up-kinds">${kindsPicker()}</div></div>`;
   openDlg(`<header><h2>${groupTitle}</h2>${X}</header><div class="dbody stack">
     <div class="fgrid" style="--cols:2">
@@ -3365,12 +3384,13 @@ function switchTab(k) {
   $$('[role="tab"]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === k)));
   $$('[role="tabpanel"]').forEach(p => { p.hidden = p.id !== 'panel-' + k; });
   /* Re-render panels có baBigImgBlock khi switch tab, để ảnh hiển thị đúng */
-  if (k === 'benh_an' || k === 'exam' || k === 'xray' || k === 'model') {
+  if (k === 'benh_an' || k === 'exam' || k === 'xray' || k === 'model' || k === 'other_dept') {
     const p = Store.get(S.pid);
     if (p) {
       const el = document.getElementById('panel-' + k);
       if (el) {
         if (k === 'benh_an') { el.innerHTML = benhAnHTML(p); }
+        else if (k === 'other_dept') { el.innerHTML = otherDeptHTML(p); }
         else {
           const { IV, V, VI, VII } = benhAnSections(p);
           if (k === 'exam')  el.innerHTML = IV + V;

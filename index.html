@@ -919,28 +919,21 @@ const TSTATE = {
   tad: { l: 'Minivis kế bên', s: 'MV' }
 };
 
-/* Images: every type a clinician may attach, grouped as on the upload picker */
-const IMG_GROUPS = [['film', 'Phim X-quang'], ['ex', 'Ảnh ngoài mặt'], ['in', 'Ảnh trong miệng'], ['model', 'Mẫu hàm (scan)'], ['other', 'Khác'], ['dept', 'Chuyên khoa khác']];
+/* Images: simplified — one kind per group, no sub-type picker */
+const IMG_GROUPS = [['film', 'Phim X-quang'], ['ex', 'Ảnh ngoài mặt'], ['in', 'Ảnh trong miệng'], ['model', 'Mẫu hàm'], ['other', 'Khác'], ['dept', 'Chuyên khoa khác']];
 const IMG_KINDS = [
-  ['pano', 'Phim toàn cảnh (panorama)', 'film'], ['ceph', 'Phim sọ nghiêng', 'film'], ['ceph_pa', 'Phim sọ thẳng', 'film'],
-  ['cbct', 'CBCT', 'film'], ['periapical', 'Phim cận chóp', 'film'], ['bitewing', 'Phim cánh cắn', 'film'],
-  ['occlusal', 'Phim cắn (occlusal)', 'film'], ['handwrist', 'Phim cổ tay, đốt sống cổ', 'film'], ['tmj', 'Phim khớp thái dương hàm', 'film'],
-  ['tracing', 'Bản vẽ phân tích phim', 'film'],
-  ['ex_front', 'Mặt thẳng', 'ex'], ['ex_smile', 'Mặt thẳng khi cười', 'ex'], ['ex_45', 'Chếch 45°', 'ex'], ['ex_profile', 'Mặt nghiêng', 'ex'],
-  ['in_front', 'Khớp cắn thẳng', 'in'], ['in_right', 'Khớp cắn bên phải', 'in'], ['in_left', 'Khớp cắn bên trái', 'in'],
-  ['in_upper', 'Mặt nhai hàm trên', 'in'], ['in_lower', 'Mặt nhai hàm dưới', 'in'], ['in_oj', 'Cắn chìa (nghiêng)', 'in'], ['in_close', 'Cận cảnh răng, mắc cài', 'in'],
-  ['model_front', 'Mẫu hàm: phía trước', 'model'], ['model_right', 'Mẫu hàm: bên phải', 'model'], ['model_left', 'Mẫu hàm: bên trái', 'model'],
-  ['model_upper', 'Mẫu hàm: mặt nhai trên', 'model'], ['model_lower', 'Mẫu hàm: mặt nhai dưới', 'model'], ['model_back', 'Mẫu hàm: nhìn từ phía sau', 'model'],
-  ['scan', 'Ảnh scan 3D khác', 'other'], ['setup', 'Thiết kế điều trị (setup)', 'other'], ['appliance', 'Khí cụ', 'other'],
-  ['doc', 'Giấy tờ, cam kết', 'other'], ['other', 'Ảnh khác', 'other'],
+  ['film', 'Phim X-quang', 'film'],
+  ['ex',   'Ảnh ngoài mặt', 'ex'],
+  ['in',   'Ảnh trong miệng', 'in'],
+  ['model','Ảnh mẫu hàm', 'model'],
+  ['other','Ảnh khác', 'other'],
   ['dept_img', 'Ảnh chuyên khoa khác', 'dept']
 ];
 const KIND = Object.fromEntries(IMG_KINDS.map(([k, l, g]) => [k, { l, g }]));
 const kindLabel = k => (KIND[k] || KIND.other).l;
 const isFilm = k => (KIND[k] || {}).g === 'film';
-/* Standard record set (ABO-style): 2 films + 4 extraoral + 6 intraoral */
-const STD_SET = ['pano', 'ceph', 'ex_front', 'ex_smile', 'ex_45', 'ex_profile', 'in_front', 'in_right', 'in_left', 'in_upper', 'in_lower', 'in_oj'];
-const MODEL_KINDS = ['model_right', 'model_front', 'model_left', 'model_upper', 'model_lower', 'model_back'];
+const STD_SET = ['film', 'ex', 'in'];
+const MODEL_KINDS = ['model'];
 const REC_SETS = [['initial', 'Hồ sơ ban đầu'], ['mid', 'Hồ sơ giữa kỳ'], ['final', 'Hồ sơ kết thúc']];
 </script>
 <script>
@@ -1610,14 +1603,9 @@ function filmsHTML(p) {
   if (S.imagesFor !== p.id) return loadingImgs;
   const groups = setGroups(p, S.images.filter(m => isFilm(m.kind)));
   if (!groups.some(g => g.set === 'initial')) groups.unshift({ set: 'initial', items: [], date: '' });
-  const html = groups.map(g => {
-    const missing = g.set === 'initial' ? ['pano', 'ceph'].filter(k => !g.items.some(m => m.kind === k)) : [];
-    return `<div class="iset"><div class="iset-head"><div><b>${esc(setLabel(p, g.set))}</b><span class="sub">${g.items.length ? `${g.items.length} phim${g.date ? ', chụp từ ' + fmtD(g.date) : ''}` : 'Chưa có phim'}</span></div>
-      <button class="btn btn-quiet btn-sm" type="button" data-img-add data-set="${g.set}" data-group="film">Thêm phim vào đợt này</button></div>
-      <div class="igrid">${g.items.map(m => tile(m, p)).join('')}${missing.map(k => slot(k, g.set)).join('')}</div></div>`;
-  }).join('');
-  const hint = groups.length < 2 ? '<p class="note iset-note">Phim chụp trong quá trình điều trị (giữa kỳ, kiểm tra chân răng sau đóng khoảng, trước tháo mắc cài…) sẽ xếp ở đây theo từng đợt. Bấm “Tải phim lên” rồi chọn đợt chụp hoặc lần tái khám.</p>' : '';
-  return html + hint;
+  return groups.map(g => `<div class=”iset”><div class=”iset-head”><div><b>${esc(setLabel(p, g.set))}</b><span class=”sub”>${g.items.length ? `${g.items.length} phim` : 'Chưa có phim'}</span></div>
+    <button class=”btn btn-quiet btn-sm” type=”button” data-img-add data-set=”${g.set}” data-group=”film”>+ Thêm phim</button></div>
+    ${g.items.length ? `<div class=”igrid”>${g.items.map(m => tile(m, p)).join('')}</div>` : '<p class=”note” style=”margin:8px 0 0”>Chưa có phim X-quang nào.</p>'}</div>`).join('');
 }
 
 /* Ảnh & phim tab */
@@ -1635,19 +1623,13 @@ function imagesHTML(p) {
 }
 function recSetHTML(p, set) {
   const items = S.images.filter(m => m.set === set);
-  const have = STD_SET.filter(k => items.some(m => m.kind === k)).length;
-  const groups = IMG_GROUPS.filter(g => ['film', 'ex', 'in'].includes(g[0])).map(([g, gl]) => {
-    const kinds = STD_SET.filter(k => KIND[k].g === g);
-    return `<div class="kblock"><span class="kg-title">${esc(gl)}</span><div class="igrid">${kinds.map(k => {
-      const xs = items.filter(m => m.kind === k).sort(byDate);
-      return xs.length ? tile(xs[xs.length - 1], p, { count: xs.length }) : slot(k, set);
-    }).join('')}</div></div>`;
+  const groups = IMG_GROUPS.filter(([g]) => g !== 'dept').map(([g, gl]) => {
+    const xs = items.filter(m => (KIND[m.kind]||{}).g === g).sort(byDate);
+    return `<div class=”kblock”><div class=”iset-head” style=”padding:0 0 6px”><span class=”kg-title”>${esc(gl)}</span>
+      <button class=”btn btn-quiet btn-sm” type=”button” data-img-add data-set=”${set}” data-group=”${g}”>+ Thêm</button></div>
+      ${xs.length ? `<div class=”igrid”>${xs.map(m => tile(m, p)).join('')}</div>` : '<p class=”note” style=”margin:0 0 8px”>Chưa có ảnh.</p>'}</div>`;
   }).join('');
-  const extra = items.filter(m => !STD_SET.includes(m.kind)).sort(byDate);
-  return `<section class="sec"><h3>${esc(setLabel(p, set))} <small>Đủ ${have}/${STD_SET.length} ảnh chuẩn</small></h3><div class="body stack">
-    ${groups}
-    <div class="kblock"><span class="kg-title">Ảnh và phim khác trong đợt</span>${extra.length ? `<div class="igrid">${extra.map(m => tile(m, p)).join('')}</div>` : '<p class="note" style="margin:0">Phim cận chóp, CBCT, scan mẫu hàm, khí cụ… bấm “Thêm ảnh / phim” và chọn loại.</p>'}</div>
-  </div></section>`;
+  return `<section class=”sec”><h3>${esc(setLabel(p, set))}</h3><div class=”body stack”>${groups}</div></section>`;
 }
 function visitImagesHTML(p) {
   const vs = (p.visits || []).slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''));
@@ -1718,12 +1700,12 @@ function modelEvalHTML(p) {
 }
 function modelImagesHTML(p) {
   if (S.imagesFor !== p.id) return loadingImgs;
-  const set = S.modelSet, items = S.images.filter(m => m.set === set);
-  const bar = `<div class="filters" role="group" aria-label="Thời điểm">${REC_SETS.map(([k, l]) => `<button type="button" data-modelset="${k}" aria-pressed="${set === k}">${esc(l)} <span class="num">${S.images.filter(m => m.set === k && KIND[m.kind]?.g === 'model').length}</span></button>`).join('')}</div>`;
-  const grid = MODEL_KINDS.map(k => { const xs = items.filter(m => m.kind === k).sort(byDate); return xs.length ? tile(xs[xs.length - 1], p, { count: xs.length }) : slot(k, set); }).join('');
-  const extra = items.filter(m => m.kind === 'scan').sort(byDate);
-  return `<div class="body stack-sm">${bar}<div class="igrid">${grid}${extra.map(m => tile(m, p)).join('')}</div>
-    <p class="note" style="margin:0">Chụp màn hình mẫu scan (iTero, 3Shape, Medit…) hoặc chụp mẫu thạch cao theo 6 hướng. File 3D (STL) chưa lưu được; hãy xuất ảnh từ phần mềm xem mẫu.</p></div>`;
+  const set = S.modelSet, items = S.images.filter(m => (KIND[m.kind]||{}).g === 'model' && m.set === set);
+  const bar = `<div class="filters" role="group" aria-label="Thời điểm">${REC_SETS.map(([k, l]) => `<button type="button" data-modelset="${k}" aria-pressed="${set === k}">${esc(l)} <span class="num">${S.images.filter(m => m.set === k && (KIND[m.kind]||{}).g === 'model').length}</span></button>`).join('')}</div>`;
+  return `<div class="body stack-sm">${bar}
+    <div class="iset-head" style="padding:4px 0 6px"><span></span><button class="btn btn-quiet btn-sm" type="button" data-img-add data-set="${set}" data-group="model">+ Thêm ảnh mẫu hàm</button></div>
+    ${items.length ? `<div class="igrid">${items.map(m => tile(m, p)).join('')}</div>` : '<p class="note" style="margin:0">Chưa có ảnh mẫu hàm.</p>'}
+  </div>`;
 }
 
 /* ───────────── Visits ───────────── */
@@ -2053,25 +2035,20 @@ function filesText() {
 function openUpload(set, group) {
   const p = Store.get(S.pid); if (!p) return;
   if (!set && group === 'model') set = S.modelSet;
-  if (!set) {
-    const init = S.images.filter(m => m.set === 'initial');
-    const lv = lastVisit(p);
-    set = ['pano', 'ceph'].some(k => !init.some(m => m.kind === k)) ? 'initial' : lv ? 'v:' + lv.id : 'mid';
-  }
-  const defaultKind = group === 'film' ? 'pano' : group === 'model' ? 'model_front' : group === 'ex' ? 'ex_front' : group === 'in' ? 'in_front' : group === 'dept' ? 'dept_img' : null;
-  const groupTitle = group === 'film' ? 'Tải phim lên' : group === 'model' ? 'Tải ảnh mẫu hàm' : group === 'ex' ? 'Thêm ảnh ngoài mặt' : group === 'in' ? 'Thêm ảnh trong miệng' : group === 'dept' ? 'Thêm ảnh chuyên khoa khác' : 'Thêm ảnh / phim';
-  const isSimpleGroup = group === 'ex' || group === 'in' || group === 'dept';
-  Object.assign(UP, { set, kind: defaultKind, files: [], busy: false });
-  const kindsSection = isSimpleGroup
-    ? `<p class="note" style="margin:0">Chọn nhiều ảnh cùng lúc, tất cả sẽ được lưu vào nhóm <b>${group === 'ex' ? 'ảnh ngoài mặt' : group === 'in' ? 'ảnh trong miệng' : 'ảnh chuyên khoa khác'}</b> của lần khám này.</p>`
-    : `<div class="fld"><label>Loại ảnh <em>(chọn một loại, các ảnh tải lên cùng lúc sẽ cùng loại)</em></label><div id="up-kinds">${kindsPicker()}</div></div>`;
+  if (!set) set = 'initial';
+  // kind = group key (đã đơn giản hóa: 1 kind/group)
+  const kindKey = group === 'dept' ? 'dept_img' : (KIND[group] ? group : 'other');
+  const groupLabel = { film: 'Phim X-quang', ex: 'Ảnh ngoài mặt', in: 'Ảnh trong miệng', model: 'Ảnh mẫu hàm', other: 'Ảnh khác', dept: 'Ảnh chuyên khoa khác' };
+  const groupTitle = groupLabel[group] || 'Thêm ảnh';
+  Object.assign(UP, { set, kind: kindKey, files: [], busy: false });
+  const groupHint = groupLabel[group] ? `<p class="note" style="margin:0">Chọn một hoặc nhiều ảnh cùng lúc — tất cả sẽ lưu vào nhóm <b>${groupLabel[group]}</b>.</p>` : '';
   openDlg(`<header><h2>${groupTitle}</h2>${X}</header><div class="dbody stack">
     <div class="fgrid" style="--cols:2">
       <div class="fld"><label for="up-set">Đợt chụp</label><select id="up-set">${setOptions(p, set)}</select></div>
       <div class="fld"><label for="up-date">Ngày chụp</label><input id="up-date" type="date" value="${defaultDate(p, set)}"></div>
     </div>
-    ${kindsSection}
-    <div class="fld"><label for="up-note">Ghi chú</label><input id="up-note" type="text" placeholder="Kiểm tra song song chân răng sau đóng khoảng, đeo thun loại II…"></div>
+    ${groupHint}
+    <div class="fld"><label for="up-note">Ghi chú</label><input id="up-note" type="text" placeholder="Ghi chú thêm nếu cần…"></div>
     <div class="drop" id="up-drop"><label class="btn btn-ghost" for="up-file">Chọn ảnh từ máy</label><input id="up-file" type="file" accept="image/*" multiple hidden><span class="note" id="up-files" style="margin:0">${filesText()}</span></div>
   </div><footer><button class="btn btn-ghost" type="button" data-close>Hủy</button><button class="btn btn-primary" type="button" data-act="up-go" id="up-go">Tải lên</button></footer>`, 'wide', '#up-set');
 }
@@ -2142,7 +2119,7 @@ async function runUpload(pid, files, kind, set, date, note, onStep) {
 }
 async function doUpload() {
   if (UP.busy) return;
-  if (!UP.kind) { const k = $('#up-kinds'); if (k) k.classList.add('need'); toast('Chọn loại ảnh trước khi tải lên.', true); return; }
+  if (!UP.kind) { UP.kind = 'other'; } // fallback nếu không có kind (không nên xảy ra)
   if (!UP.files.length) { toast('Chọn ít nhất một ảnh từ máy.', true); return; }
   UP.busy = true;
   const pid = S.pid, set = $('#up-set').value, date = $('#up-date').value || today(), note = $('#up-note').value.trim(), btn = $('#up-go'), n = UP.files.length;

@@ -207,9 +207,17 @@ tbody tr.click:hover td { background: var(--sunken); }
 .sub { font-size: 11.5px; color: var(--fg3); display: block; }
 
 /* Chips */
-.chip { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 600; white-space: nowrap; background: var(--sunken); color: var(--fg2); }
+.chip { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 600; white-space: nowrap; background: var(--sunken); color: var(--fg2); border: none; cursor: pointer; }
 .chip::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .chip.plain::before { display: none; }
+.chip-group { display: flex; flex-wrap: wrap; gap: 5px; }
+.chip-group .chip { transition: background .12s, color .12s; }
+.chip-group .chip:hover { background: var(--accent-soft); color: var(--accent-ink); }
+.chip-on { background: var(--accent); color: #fff; }
+.chip-on::before { background: rgba(255,255,255,.7); }
+.exam-chips .ba-tbl { width: 100%; }
+.exam-chip-row td.ba-lbl { font-size: 11px; padding: 4px 8px 4px 0; white-space: nowrap; color: var(--fg2); width: 110px; }
+.exam-chip-row td.ba-val { padding: 3px 0; }
 .st-new { background: var(--citrus-soft); color: var(--citrus-ink); }
 .st-active { background: var(--accent-soft); color: var(--accent-ink); }
 .st-retain { background: var(--blue-soft); color: var(--blue-dark); }
@@ -1886,19 +1894,65 @@ function benhAnSections(p) {
     ${row('Tiền sử gia đình', area('famHistory', 'Bố mẹ, anh chị em có sai lệch xương hàm, răng hô, móm, chen chúc tương tự không…', 2))}
   </table>`);
 
-  const imgNoteRow = (imgGroup, addLabel, noteKey, notePlaceholder) => `
-  <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start;padding:12px 14px">
-    <div>${baBigImgBlock(p, imgGroup, addLabel)}</div>
-    <div>
-      <div style="font-size:12px;font-weight:700;color:var(--fg2);text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px">Nhận xét</div>
-      <textarea data-k="benh_an.${noteKey}" placeholder="${notePlaceholder}" rows="8" style="width:100%;border:1px solid var(--line2);border-radius:6px;padding:8px 10px;background:var(--surface);font-size:13px;line-height:1.5;resize:vertical;font-family:inherit">${esc(ba[noteKey]||'')}</textarea>
+  /* ── Chip-select helper: single-select pill group ── */
+  const chips = (k, options) => {
+    const cur = ba[k] || '';
+    return `<div class="chip-group" data-k-chips="benh_an.${k}">
+      ${options.map(o => `<button type="button" class="chip${cur===o?' chip-on':''}" data-val="${esc(o)}">${esc(o)}</button>`).join('')}
+      <input type="hidden" data-k="benh_an.${k}" value="${esc(cur)}">
+    </div>`;
+  };
+  /* multi-select chip group (space-separated values) */
+  const chipsM = (k, options) => {
+    const cur = (ba[k] || '').split('|').filter(Boolean);
+    return `<div class="chip-group chip-multi" data-k-chips="benh_an.${k}">
+      ${options.map(o => `<button type="button" class="chip${cur.includes(o)?' chip-on':''}" data-val="${esc(o)}">${esc(o)}</button>`).join('')}
+      <input type="hidden" data-k="benh_an.${k}" value="${esc(ba[k]||'')}">
+    </div>`;
+  };
+
+  const exGrid = `
+  <div style="padding:12px 14px">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start">
+      <div>${baBigImgBlock(p, 'ex', '+ Thêm ảnh ngoài mặt')}</div>
+      <div class="exam-chips">
+        <div class="exam-chip-row">${row('Dạng mặt', chips('exFaceType', ['Meso (trung bình)','Dolicho (dài)','Brachy (ngắn)']))}</div>
+        <div class="exam-chip-row">${row('Nghiêng mặt', chips('exProfile', ['Thẳng','Lồi','Lõm']))}</div>
+        <div class="exam-chip-row">${row('Cân xứng', chips('exSymmetry', ['Cân xứng','Lệch sang phải','Lệch sang trái']))}</div>
+        <div class="exam-chip-row">${row('Môi khi nghỉ', chips('exLipSeal', ['Khép kín','Hở môi','Căng cơ cằm']))}</div>
+        <div class="exam-chip-row">${row('Vị trí môi', chips('exLipPos', ['Cân đối','Môi trên nhô','Môi dưới nhô','Hai môi nhô','Môi trên - dưới lùi']))}</div>
+        <div class="exam-chip-row">${row('Nụ cười', chips('exSmile', ['Trung bình','Thấp','Cười hở lợi']))}</div>
+        <div class="exam-chip-row">${row('Lộ lợi khi cười', num('exGummy','mm',0.5))}</div>
+        <div class="exam-chip-row">${row('Góc mũi–môi', num('exNasolabial','°',1))}</div>
+        <div class="exam-chip-row">${row('Cằm', chips('exChin', ['Cân xứng','Nhô','Lùi','Lệch phải','Lệch trái']))}</div>
+        <div class="exam-chip-row">${row('TMJ', chips('exTMJ', ['Bình thường','Click khớp','Đau/hạn chế há miệng']))}</div>
+        <div class="exam-chip-row">${row('Ghi chú ngoài mặt', area('extraOther','Ghi chú thêm nếu cần…',2))}</div>
+      </div>
     </div>
   </div>`;
 
-  const IV = sec('IV.', 'Khám ngoài mặt', imgNoteRow('ex', '+ Thêm ảnh ngoài mặt', 'extraOther', 'Kiểu mặt, tỉ lệ tầng mặt, cân xứng, môi, nụ cười, mặt nghiêng, E-line, TMJ, chức năng…'));
+  const inGrid = `
+  <div style="padding:12px 14px">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start">
+      <div>${baBigImgBlock(p, 'in', '+ Thêm ảnh trong miệng')}</div>
+      <div class="exam-chips">
+        <div class="exam-chip-row">${row('Phân loại Angle', chips('inAngle', ['Loại I','Loại II chi 1','Loại II chi 2','Loại III']))}</div>
+        <div class="exam-chip-row">${row('Cắn chìa (OJ)', num('inOJ','mm',0.5))}</div>
+        <div class="exam-chip-row">${row('Cắn phủ (OB)', num('inOB','mm',0.5))}</div>
+        <div class="exam-chip-row">${row('Cắn chéo', chipsM('inCrossbite', ['Không','Răng trước','Sau bên phải','Sau bên trái','Sau hai bên']))}</div>
+        <div class="exam-chip-row">${row('Chen chúc / thưa', chipsM('inCrowding', ['Không','Chen chúc HT','Chen chúc HD','Chen chúc hai hàm','Thưa HT','Thưa HD']))}</div>
+        <div class="exam-chip-row">${row('Đường giữa', chips('inMidline', ['Thẳng','HT lệch phải','HT lệch trái','HD lệch phải','HD lệch trái']))}</div>
+        <div class="exam-chip-row">${row('Nướu / nha chu', chips('inPerio', ['Lành mạnh','Viêm lợi','Viêm nha chu']))}</div>
+        <div class="exam-chip-row">${row('Vệ sinh RM', chips('inHygiene', ['Tốt','Trung bình','Kém']))}</div>
+        <div class="exam-chip-row">${row('Tương quan R6 phải', chips('inMolarR', ['Loại I','Loại II','Loại III','1/2 múi II','1/2 múi III']))}</div>
+        <div class="exam-chip-row">${row('Tương quan R6 trái', chips('inMolarL', ['Loại I','Loại II','Loại III','1/2 múi II','1/2 múi III']))}</div>
+        <div class="exam-chip-row">${row('Ghi chú trong miệng', area('intraOther','Răng cần điều trị, dị tật, bất thường…',2))}</div>
+      </div>
+    </div>
+  </div>`;
 
-  const selSt = `border:1px solid var(--line2);border-radius:4px;padding:4px 8px;background:var(--surface)`;
-  const V = sec('V.', 'Khám trong miệng', imgNoteRow('in', '+ Thêm ảnh trong miệng', 'intraOther', 'Phân loại Angle, tương quan R6/R3, OB, OJ, đường giữa, cắn chéo, cung hàm, vệ sinh răng miệng, nướu…'));
+  const IV = sec('IV.', 'Khám ngoài mặt', exGrid);
+  const V = sec('V.', 'Khám trong miệng', inGrid);
 
   // Tanaka-Johnston table helper
   const tjTooth = (label, keyPrefix) => `<tr>
@@ -1913,14 +1967,56 @@ function benhAnSections(p) {
 
   const VII = sec('VII.', 'Phân tích phim X-quang', imgNoteRow('film', '+ Thêm phim X-quang', 'cephConclusion', 'Panorama: số răng, mầm răng, răng ngầm, tiêu chân răng…\nCephalometric: tương quan xương, vị trí răng, mô mềm…\nCVM: giai đoạn tăng trưởng…'));
 
+  /* Auto-generate summary from chip selections */
+  function autoSummary(ba) {
+    const v = k => ba[k] || '';
+    const soft = [
+      v('exFaceType') ? 'Kiểu mặt ' + v('exFaceType').replace(/\s*\(.*?\)/,'') : '',
+      v('exProfile') ? 'Nghiêng mặt ' + v('exProfile').toLowerCase() : '',
+      v('exSymmetry') && v('exSymmetry') !== 'Cân xứng' ? v('exSymmetry') : '',
+      v('exLipSeal') && v('exLipSeal') !== 'Khép kín' ? v('exLipSeal') : '',
+      v('exLipPos') && v('exLipPos') !== 'Cân đối' ? v('exLipPos') : '',
+      v('exSmile') && v('exSmile') !== 'Trung bình' ? 'Nụ cười ' + v('exSmile').toLowerCase() : '',
+      v('exGummy') ? 'Lộ lợi khi cười ' + v('exGummy') + ' mm' : '',
+      v('exChin') && v('exChin') !== 'Cân xứng' ? 'Cằm ' + v('exChin').toLowerCase() : '',
+      v('exTMJ') && v('exTMJ') !== 'Bình thường' ? 'TMJ: ' + v('exTMJ').toLowerCase() : ''
+    ].filter(Boolean).join('; ');
+    const dent = [
+      v('inAngle') ? 'Phân loại ' + v('inAngle') : '',
+      v('inOJ') ? 'Cắn chìa ' + v('inOJ') + ' mm' : '',
+      v('inOB') ? 'Cắn phủ ' + v('inOB') + ' mm' : '',
+      v('inCrossbite') && v('inCrossbite') !== 'Không' ? 'Cắn chéo: ' + v('inCrossbite').replace(/\|/g,', ') : '',
+      v('inCrowding') ? v('inCrowding').replace(/\|/g,', ') : '',
+      v('inMidline') && v('inMidline') !== 'Thẳng' ? 'Đường giữa: ' + v('inMidline').toLowerCase() : '',
+      v('inMolarR') && v('inMolarR') !== 'Loại I' ? 'R6 phải ' + v('inMolarR').toLowerCase() : '',
+      v('inMolarL') && v('inMolarL') !== 'Loại I' ? 'R6 trái ' + v('inMolarL').toLowerCase() : '',
+      v('inPerio') && v('inPerio') !== 'Lành mạnh' ? v('inPerio') : ''
+    ].filter(Boolean).join('; ');
+
+    // Diagnosis auto text
+    const diag = [
+      soft ? '1. Mô mềm: ' + soft + '.' : '',
+      dent ? '2. Răng & khớp cắn: ' + dent + '.' : ''
+    ].filter(Boolean).join('\n');
+    return { soft, dent, diag };
+  }
+  const { soft: autoSoft, dent: autoDent, diag: autoDiag } = autoSummary(ba);
+
   const VIII = sec('VIII.', 'Tóm tắt vấn đề', `<table class="ba-tbl">
     ${row('Mô mềm', area('probSoft', 'Môi nhô, cằm lùi, đường cười, nụ cười…', 3))}
     ${row('Xương', area('probSkel', 'Xương loại II/III, hàm trên nhô, hàm dưới lùi, góc mở/đóng…', 3))}
     ${row('Răng & khớp cắn', area('probDent', 'Chen chúc, cắn hở, cắn chìa, cắn ngược, lệch đường giữa, thiếu chỗ…', 3))}
+    <tr><td colspan="2" style="padding:4px 10px 2px"><span style="font-size:11px;color:var(--fg3)">💡 Gợi ý từ khám lâm sàng (chỉnh sửa tự do bên trên):</span></td></tr>
+    ${autoSoft ? row('↳ Mô mềm (gợi ý)', `<div style="font-size:12px;color:var(--fg2);line-height:1.5;padding:4px 0">${esc(autoSoft)}</div>`) : ''}
+    ${autoDent ? row('↳ Răng (gợi ý)', `<div style="font-size:12px;color:var(--fg2);line-height:1.5;padding:4px 0">${esc(autoDent)}</div>`) : ''}
   </table>`);
 
   const IX = sec('IX.', 'Chẩn đoán', `<table class="ba-tbl">
     ${row('Chẩn đoán', area('diagnosis', '1. Mô mềm: Kiểu mặt …, mặt nghiêng …, môi …, cằm …, cân xứng …\n2. Xương: Tương quan xương hạng …, vị trí HT/HD so với nền sọ …, hướng phát triển …\n3. Răng: Giai đoạn bộ răng …, Angle …, cắn trùm … mm, cắn chìa … mm, chen chúc/thưa …\n4. Chức năng: Thở …, nuốt …, vị trí lưỡi …, trượt hàm dưới …, TMJ …\n5. Vấn đề phối hợp: Sâu răng, nha chu, dính lưỡi, răng ngầm …', 10))}
+    ${autoDiag ? `<tr><td colspan="2" style="padding:4px 10px 8px"><button type="button" class="btn btn-sm" style="font-size:11px;padding:3px 10px" onclick="
+      const ta=this.closest('table').querySelector('[data-k=\\'benh_an.diagnosis\\']');
+      if(ta&&!ta.value.trim()){ta.value=${JSON.stringify(autoDiag)};ta.dispatchEvent(new Event('input'));}
+    ">⚡ Điền từ lựa chọn lâm sàng</button><span style="font-size:11px;color:var(--fg3);margin-left:8px">(chỉ điền khi ô trống)</span></td></tr>` : ''}
   </table>`);
 
   const X = sec('X.', 'Mục tiêu & kế hoạch điều trị', `<table class="ba-tbl">
@@ -3583,6 +3679,31 @@ async function deleteVisit(id) {
 document.addEventListener('click', async e => {
   const t = e.target;
   if (t.matches && t.matches('[data-scrim]')) { if (!UP.busy) closeDlg(); return; }
+
+  /* ── Chip-select handler ── */
+  if (t.closest && t.closest('.chip-group')) {
+    const chipBtn = t.closest('button.chip');
+    if (chipBtn) {
+      const group = chipBtn.closest('.chip-group');
+      const isMulti = group.classList.contains('chip-multi');
+      const hidden = group.querySelector('input[type="hidden"]');
+      const val = chipBtn.dataset.val;
+      if (isMulti) {
+        const vals = (hidden.value||'').split('|').filter(Boolean);
+        const idx = vals.indexOf(val);
+        if (idx >= 0) vals.splice(idx,1); else vals.push(val);
+        hidden.value = vals.join('|');
+        group.querySelectorAll('button.chip').forEach(b => b.classList.toggle('chip-on', vals.includes(b.dataset.val)));
+      } else {
+        const already = chipBtn.classList.contains('chip-on');
+        group.querySelectorAll('button.chip').forEach(b => b.classList.remove('chip-on'));
+        if (!already) { chipBtn.classList.add('chip-on'); hidden.value = val; } else { hidden.value = ''; }
+      }
+      hidden.dispatchEvent(new Event('input'));
+      return;
+    }
+  }
+
   const el = t.closest('button, [data-open], img[data-act], [data-act="sr-toggle"]');
   if (!el) return;
   const d = el.dataset;

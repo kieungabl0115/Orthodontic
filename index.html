@@ -2864,11 +2864,11 @@ async function buildDeck(p, imgs) {
      - Lấy tất cả phim set=initial, group=film, mỗi loại lấy ảnh mới nhất
      - Xếp phim bên trái (tối đa 2 cột), ô nhận xét bên phải cố định 4.5"
      - Nếu không có nhận xét thì phim trải đều toàn slide */
-  const allFilms = initial.filter(m => isFilm(m.kind));
-  /* Mỗi loại phim lấy ảnh mới nhất */
+  /* Lấy tất cả phim set=initial, group=film, không deduplicate vì user có thể upload nhiều phim cùng loại */
+  const filmItems = initial.filter(m => isFilm(m.kind)).sort(byDate);
+  /* filmMap để section 6 (ceph analysis) dùng */
   const filmMap = new Map();
-  allFilms.forEach(m => { if (!filmMap.has(m.kind) || m.date > filmMap.get(m.kind).date) filmMap.set(m.kind, m); });
-  const filmItems = [...filmMap.values()].sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+  filmItems.forEach(m => { if (!filmMap.has(m.kind)) filmMap.set(m.kind, m); });
   const xrayNotes = (p.benh_an?.cephConclusion || p.xray?.notes || '').trim();
   if (filmItems.length || xrayNotes) {
     const noteLines = xrayNotes.split(/\n+/).map(l => l.trim()).filter(Boolean);

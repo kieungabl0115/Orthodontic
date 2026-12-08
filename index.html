@@ -2860,59 +2860,58 @@ async function buildDeck(p, imgs) {
     await examSlide('Khám trong miệng', inFindings, inPhotos, SC.blueSoft, diagText);
   }
 
-  /* 4. Phim X-quang + nhận xét */
-  const pano = latest('pano'), ceph = latest('ceph');
+  /* 4. Phim X-quang + nhận xét
+     - Lấy tất cả phim set=initial, group=film, mỗi loại lấy ảnh mới nhất
+     - Xếp phim bên trái (tối đa 2 cột), ô nhận xét bên phải cố định 4.5"
+     - Nếu không có nhận xét thì phim trải đều toàn slide */
+  const allFilms = initial.filter(m => isFilm(m.kind));
+  /* Mỗi loại phim lấy ảnh mới nhất */
+  const filmMap = new Map();
+  allFilms.forEach(m => { if (!filmMap.has(m.kind) || m.date > filmMap.get(m.kind).date) filmMap.set(m.kind, m); });
+  const filmItems = [...filmMap.values()].sort((a, b) => (a.date || '').localeCompare(b.date || ''));
   const xrayNotes = (p.benh_an?.cephConclusion || p.xray?.notes || '').trim();
-  if (pano || ceph || xrayNotes) {
+  if (filmItems.length || xrayNotes) {
     const noteLines = xrayNotes.split(/\n+/).map(l => l.trim()).filter(Boolean);
     const s = pres.addSlide({ masterName: 'BODY' });
-    head(s, 'Phim X-quang ban đầu', 'Phân tích phim chụp trước điều trị');
+    head(s, 'Phim X-quang ban đầu', 'Phim chụp trước khi bắt đầu điều trị');
 
-    /* Layout:
-       - Có pano + (ceph hoặc nhận xét): pano trái 7", cột phải 5" (ceph trên + nhận xét dưới)
-       - Chỉ có pano hoặc chỉ nhận xét: toàn chiều rộng
-       - Chỉ có ceph: ceph trái, nhận xét phải */
     const IMG_Y = 1.65, SLIDE_H = 5.55;
-    const hasRight = !!(ceph || noteLines.length);
-    const LEFT_W = (pano && hasRight) ? 7.0 : (pano ? 12.1 : 0);
-    const RIGHT_W = 5.0, GAP = 0.3;
-    const LEFT_X = 0.6, RIGHT_X = pano ? LEFT_X + LEFT_W + GAP : LEFT_X;
-    const RIGHT_FULL_W = pano ? RIGHT_W : 12.1;
+    const NOTE_W = noteLines.length ? 4.3 : 0;
+    const NOTE_X = 0.6 + 12.1 - NOTE_W;
+    const FILMS_W = noteLines.length ? 12.1 - NOTE_W - 0.25 : 12.1;
+    const FILMS_X = 0.6;
 
-    /* Cột trái: pano */
-    if (pano) {
-      const r = await imgData(pano, 1800);
-      if (r) {
-        const f = fitBox(r.w, r.h, LEFT_W, SLIDE_H);
-        box(s, LEFT_X, IMG_Y, LEFT_W, f.h + 0.2, SC.film || '3B4657');
-        s.addImage({ data: r.data, x: LEFT_X + (LEFT_W - f.w) / 2, y: IMG_Y + 0.1, w: f.w, h: f.h });
-        s.addText(`${kindLabel(pano.kind)}, ${fmtD(pano.date)}`, { x: LEFT_X, y: IMG_Y + f.h + 0.14, w: LEFT_W, h: 0.28, fontFace: SF, fontSize: 11, color: SC.fg2, align: 'center', margin: 0 });
+    /* Xếp phim vào lưới bên trái */
+    if (filmItems.length) {
+      const n = filmItems.length;
+      /* Chọn số cột: 1 phim → 1 cột, 2 → 2, ≥3 → 2 hàng */
+      const cols = n === 1 ? 1 : 2;
+      const rows = Math.ceil(n / cols);
+      const GAP = 0.14;
+      const cellW = (FILMS_W - (cols - 1) * GAP) / cols;
+      const cellH = (SLIDE_H - (rows - 1) * GAP) / rows;
+      for (let i = 0; i < filmItems.length; i++) {
+        const m = filmItems[i];
+        const col = i % cols, row = Math.floor(i / cols);
+        const cx = FILMS_X + col * (cellW + GAP);
+        const cy = IMG_Y + row * (cellH + GAP);
+        const r = await imgData(m, 1600); if (!r) continue;
+        const f = fitBox(r.w, r.h, cellW, cellH - 0.32);
+        box(s, cx, cy, cellW, cellH - 0.1, SC.film || '3B4657');
+        s.addImage({ data: r.data, x: cx + (cellW - f.w) / 2, y: cy + (cellH - 0.32 - f.h) / 2 + 0.06, w: f.w, h: f.h });
+        s.addText(`${kindLabel(m.kind)},  ${fmtD(m.date)}`, { x: cx, y: cy + cellH - 0.28, w: cellW, h: 0.24, fontFace: SF, fontSize: 10, color: SC.fg2, align: 'center', margin: 0 });
       }
     }
 
-    /* Cột phải: ceph nhỏ phía trên (nếu có), nhận xét phía dưới */
-    let noteY = IMG_Y;
-    if (ceph) {
-      const r = await imgData(ceph, 1200);
-      if (r) {
-        const cephMaxH = noteLines.length ? 2.6 : SLIDE_H;
-        const f = fitBox(r.w, r.h, RIGHT_FULL_W, cephMaxH);
-        box(s, RIGHT_X, IMG_Y, RIGHT_FULL_W, f.h + 0.2, SC.film || '3B4657');
-        s.addImage({ data: r.data, x: RIGHT_X + (RIGHT_FULL_W - f.w) / 2, y: IMG_Y + 0.1, w: f.w, h: f.h });
-        s.addText(`${kindLabel(ceph.kind)}, ${fmtD(ceph.date)}`, { x: RIGHT_X, y: IMG_Y + f.h + 0.14, w: RIGHT_FULL_W, h: 0.28, fontFace: SF, fontSize: 11, color: SC.fg2, align: 'center', margin: 0 });
-        noteY = IMG_Y + f.h + 0.52;
-      }
-    }
-
-    /* Nhận xét bên phải phía dưới ceph (hoặc toàn chiều rộng nếu không có pano/ceph) */
+    /* Ô nhận xét bên phải */
     if (noteLines.length) {
-      const noteH = Math.max(1.5, IMG_Y + SLIDE_H - noteY - 0.1);
-      box(s, RIGHT_X, noteY, RIGHT_FULL_W, noteH, SC.appleSoft || 'F1E7D8');
-      s.addText('Nhận xét phim', { x: RIGHT_X + 0.18, y: noteY + 0.1, w: RIGHT_FULL_W - 0.36, h: 0.34, fontFace: SF, fontSize: 12, bold: true, color: SC.blueD, margin: 0 });
+      box(s, NOTE_X, IMG_Y, NOTE_W, SLIDE_H, SC.appleSoft || 'F1E7D8');
+      s.addText('Nhận xét phim', { x: NOTE_X + 0.18, y: IMG_Y + 0.14, w: NOTE_W - 0.36, h: 0.36, fontFace: SF, fontSize: 13, bold: true, color: SC.blueD, margin: 0 });
       s.addText(noteLines.map((l, i) => ({ text: l, options: { bullet: { indent: 10 }, breakLine: i < noteLines.length - 1 } })),
-        { x: RIGHT_X + 0.18, y: noteY + 0.5, w: RIGHT_FULL_W - 0.36, h: noteH - 0.6, fontFace: SF, fontSize: 12.5, color: SC.ink, valign: 'top', margin: 0, paraSpaceAfter: 4, fit: 'shrink' });
+        { x: NOTE_X + 0.18, y: IMG_Y + 0.56, w: NOTE_W - 0.36, h: SLIDE_H - 0.7, fontFace: SF, fontSize: 13, color: SC.ink, valign: 'top', margin: 0, paraSpaceAfter: 5, fit: 'shrink' });
     }
   }
+  const pano = filmMap.get('pano'), ceph = filmMap.get('ceph');
 
   /* 5. Kết quả khám */
   const fs = findings(p);

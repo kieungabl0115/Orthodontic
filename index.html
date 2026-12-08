@@ -2862,18 +2862,59 @@ async function buildDeck(p, imgs) {
 
   /* 4. Phim ban đầu */
   const pano = latest('pano'), ceph = latest('ceph');
+  const xrayNotes = (p.benh_an?.cephConclusion || p.xray?.notes || '').trim();
   if (pano || ceph) {
+    const hasNotes = !!xrayNotes;
     const s = pres.addSlide({ masterName: 'BODY' });
-    head(s, 'Phim X-quang ban đầu', p.xray?.notes ? '' : 'Phim giúp bác sĩ xem chân răng, răng ngầm và tương quan xương hàm');
+    head(s, 'Phim X-quang ban đầu', hasNotes ? '' : 'Phim giúp bác sĩ xem chân răng, răng ngầm và tương quan xương hàm');
+    const imgH = hasNotes ? 3.8 : 4.6;
     const slots = pano && ceph ? [[pano, 0.6, 7.5], [ceph, 8.4, 4.3]] : [[pano || ceph, 0.6, 12.1]];
     for (const [m, x, w] of slots) {
       const r = await imgData(m, 1800); if (!r) continue;
-      const f = fitBox(r.w, r.h, w, p.xray?.notes ? 3.9 : 4.6);
+      const f = fitBox(r.w, r.h, w, imgH);
       box(s, x, 1.7, w, f.h + 0.2, SC.film || '3B4657');
       s.addImage({ data: r.data, x: x + (w - f.w) / 2, y: 1.8, w: f.w, h: f.h });
       s.addText(`${kindLabel(m.kind)}, ${fmtD(m.date)}`, { x, y: 1.95 + f.h, w, h: 0.3, fontFace: SF, fontSize: 11, color: SC.fg2, align: 'center', margin: 0 });
     }
-    if (p.xray?.notes) s.addText([{ text: 'Nhận xét phim: ', options: { bold: true } }, { text: p.xray.notes }], { x: 0.6, y: 6.15, w: 12.1, h: 0.7, fontFace: SF, fontSize: 14, color: SC.ink, margin: 0, valign: 'top' });
+    if (hasNotes) {
+      /* Nhận xét X-quang — hiển thị bên dưới ảnh */
+      const noteLines = xrayNotes.split(/\n+/).map(l => l.trim()).filter(Boolean);
+      box(s, 0.6, 6.0, 12.1, 1.2, SC.appleSoft || 'F1E7D8');
+      s.addText([{ text: 'Nhận xét phim: ', options: { bold: true, color: SC.blueD } }].concat(noteLines.length > 1
+        ? noteLines.map((l, i) => ({ text: l, options: { breakLine: i < noteLines.length - 1 } }))
+        : [{ text: xrayNotes }]),
+        { x: 0.75, y: 6.08, w: 11.8, h: 1.05, fontFace: SF, fontSize: 13, color: SC.ink, valign: 'top', margin: 0, fit: 'shrink' });
+    }
+  }
+
+  /* 4b. Nhận xét X-quang chi tiết (nếu nhận xét nhiều dòng) */
+  {
+    const noteLines = xrayNotes.split(/\n+/).map(l => l.trim()).filter(Boolean);
+    const xrayMeta = [
+      p.xray?.pano ? ['Phim toàn cảnh (Panorama)', fmtD(p.xray.pano)] : null,
+      p.xray?.ceph ? ['Phim sọ nghiêng (Cephalometric)', fmtD(p.xray.ceph)] : null,
+      p.xray?.cbct ? ['CBCT', fmtD(p.xray.cbct)] : null,
+    ].filter(Boolean);
+    /* Chỉ tạo slide riêng khi nhận xét đủ dài (> 2 dòng) hoặc có nhiều loại phim */
+    if (noteLines.length > 2 || xrayMeta.length > 1) {
+      const s = pres.addSlide({ masterName: 'BODY' });
+      head(s, 'Nhận xét X-quang', 'Phân tích phim chụp trước điều trị');
+      /* Bảng thông tin phim (bên trái) nếu có */
+      if (xrayMeta.length) {
+        const hd = { fill: { color: SC.blue }, color: SC.white, bold: true };
+        s.addTable([[{ text: 'Loại phim', options: hd }, { text: 'Ngày chụp', options: hd }]].concat(
+          xrayMeta.map(([k, v], i) => { const fill = { color: i % 2 ? SC.appleSoft : SC.ivory }; return [{ text: k, options: { fill, bold: true } }, { text: v, options: { fill } }]; })
+        ), { x: 0.6, y: 1.65, w: 5.0, colW: [3.4, 1.6], fontFace: SF, fontSize: 13, color: SC.ink, border: { type: 'solid', pt: 0.75, color: SC.apple }, valign: 'middle', rowH: 0.52 });
+      }
+      /* Nhận xét chi tiết */
+      const noteX = xrayMeta.length ? 6.0 : 0.6, noteW = xrayMeta.length ? 6.7 : 12.1;
+      if (noteLines.length) {
+        box(s, noteX, 1.65, noteW, 5.4, SC.appleSoft || 'F1E7D8');
+        s.addText('Nhận xét phim', { x: noteX + 0.2, y: 1.72, w: noteW - 0.4, h: 0.38, fontFace: SF, fontSize: 13, bold: true, color: SC.blueD, margin: 0 });
+        s.addText(noteLines.map((l, i) => ({ text: l, options: { bullet: { indent: 12 }, breakLine: i < noteLines.length - 1 } })),
+          { x: noteX + 0.2, y: 2.18, w: noteW - 0.4, h: 4.7, fontFace: SF, fontSize: 13.5, color: SC.ink, valign: 'top', margin: 0, paraSpaceAfter: 5, fit: 'shrink' });
+      }
+    }
   }
 
   /* 5. Kết quả khám */
